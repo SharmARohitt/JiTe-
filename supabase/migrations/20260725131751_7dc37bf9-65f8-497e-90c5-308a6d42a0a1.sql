@@ -1,0 +1,1 @@
+ALTER TABLE public.decisions ADD COLUMN link_url text;
