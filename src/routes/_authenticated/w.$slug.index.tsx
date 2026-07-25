@@ -1,12 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useWorkspace, useWorkspaceRooms, useWorkspaceMembers } from "@/hooks/use-workspace";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { CreateRoomDialog } from "@/components/app/CreateRoomDialog";
 import { InviteMemberDialog } from "@/components/app/InviteMemberDialog";
 import { Hash, ListChecks, Users, Activity, Plus } from "lucide-react";
 import { EmptyState } from "@/components/app/EmptyState";
 import { formatRelativeTime, initialsFromName } from "@/lib/jite-utils";
+
+const ACTIVITY_LABEL: Record<string, string> = {
+  "task.created": "created a task",
+  "task.completed": "completed a task",
+  "task.status_changed": "moved a task",
+  "task.assigned": "assigned a task",
+  "decision.created": "pinned a decision",
+  "room.created": "created a room",
+  "member.joined": "joined the workspace",
+};
 
 export const Route = createFileRoute("/_authenticated/w/$slug/")({
   component: Dashboard,
@@ -17,6 +28,7 @@ function Dashboard() {
   const { data: ws } = useWorkspace(slug);
   const { data: rooms } = useWorkspaceRooms(ws?.id);
   const { data: members } = useWorkspaceMembers(ws?.id);
+  const qc = useQueryClient();
 
   const { data: myTasks } = useQuery({
     queryKey: ["dashboard-my-tasks", ws?.id],
@@ -48,6 +60,29 @@ function Dashboard() {
     },
     enabled: !!ws?.id,
   });
+
+  // Realtime: keep dashboard activity and my-tasks fresh
+  useEffect(() => {
+    if (!ws?.id) return;
+    const ch = supabase
+      .channel(`dashboard-${ws.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity_events" }, () =>
+        qc.invalidateQueries({ queryKey: ["dashboard-activity", ws.id] }),
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, () => {
+        qc.invalidateQueries({ queryKey: ["dashboard-my-tasks", ws.id] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "rooms" }, () =>
+        qc.invalidateQueries({ queryKey: ["rooms", ws.id] }),
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "workspace_members" }, () =>
+        qc.invalidateQueries({ queryKey: ["members", ws.id] }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [ws?.id, qc]);
 
   if (!ws) return null;
 
@@ -154,7 +189,10 @@ function Dashboard() {
                     <div className="flex-1 min-w-0">
                       <div className="text-zinc-300">
                         <span className="text-zinc-100 font-medium">{name}</span>{" "}
-                        <span className="text-zinc-500">{e.event_type.replaceAll("_", " ")}</span>
+                        <span className="text-zinc-500">
+                          {ACTIVITY_LABEL[e.event_type] ??
+                            e.event_type.replaceAll(".", " ").replaceAll("_", " ")}
+                        </span>
                       </div>
                       <div className="text-[11px] text-zinc-600">
                         {formatRelativeTime(e.created_at)}

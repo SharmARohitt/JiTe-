@@ -44,9 +44,7 @@ export function RoomActivity({ workspaceId, roomId }: { workspaceId: string; roo
 
   // Realtime: new activity events appear immediately
   useEffect(() => {
-    const channelId = roomId
-      ? `activity-room-${roomId}`
-      : `activity-ws-${workspaceId}`;
+    const channelId = roomId ? `activity-room-${roomId}` : `activity-ws-${workspaceId}`;
     const filter = roomId
       ? {
           event: "INSERT" as const,
@@ -81,7 +79,6 @@ export function RoomActivity({ workspaceId, roomId }: { workspaceId: string; roo
       <ol className="relative border-l border-zinc-800 pl-6 space-y-4">
         {data.map((e) => {
           const name = e.profiles?.full_name || e.profiles?.email || "Someone";
-          const label = EVENT_LABEL[e.event_type] || e.event_type.replaceAll("_", " ");
           return (
             <li key={e.id} className="relative">
               <div className="absolute -left-[30px] top-1.5 size-6 rounded-full bg-zinc-900 border border-zinc-800 grid place-items-center text-[10px] text-zinc-300">
@@ -89,7 +86,10 @@ export function RoomActivity({ workspaceId, roomId }: { workspaceId: string; roo
               </div>
               <div className="text-sm text-zinc-300">
                 <span className="text-zinc-100 font-medium">{name}</span>{" "}
-                <span className="text-zinc-500">{label}</span>
+                <span className="text-zinc-500">
+                  {EVENT_LABEL[e.event_type] ??
+                    e.event_type.replaceAll(".", " ").replaceAll("_", " ")}
+                </span>
               </div>
               <div className="text-[11px] text-zinc-600 mt-0.5">
                 {formatRelativeTime(e.created_at)}
