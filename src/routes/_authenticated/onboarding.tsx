@@ -34,17 +34,39 @@ function OnboardingPage() {
       const { data: userData } = await supabase.auth.getUser();
       const user = userData.user;
       if (!user) throw new Error("Not signed in");
+
       const slug = slugify(name);
-      const { data, error } = await supabase
+
+      // Insert workspace WITHOUT chaining .select() — this avoids the RLS race
+      // where PostgREST tries to SELECT the new row before the membership trigger
+      // has committed (PgBouncer transaction mode breaks trigger visibility).
+      const { error: wsErr } = await supabase
         .from("workspaces")
-        .insert({ name: name.trim(), slug, workspace_type: type, created_by: user.id })
-        .select("slug")
-        .single();
-      if (error) throw error;
+        .insert({ name: name.trim(), slug, workspace_type: type, created_by: user.id });
+
+      if (wsErr) {
+        // Slug collision (23505) — generate a new suffix and retry once
+        if (wsErr.code === "23505") {
+          const retrySlug = slugify(name);
+          const { error: retryErr } = await supabase
+            .from("workspaces")
+            .insert({ name: name.trim(), slug: retrySlug, workspace_type: type, created_by: user.id });
+          if (retryErr) throw retryErr;
+          toast.success("Workspace ready");
+          navigate({ to: "/w/$slug", params: { slug: retrySlug } });
+          return;
+        }
+        throw wsErr;
+      }
+
+      // We know the slug — navigate directly.
+      // useWorkspace() has retry logic in case membership isn't visible yet.
       toast.success("Workspace ready");
-      navigate({ to: "/w/$slug", params: { slug: data.slug } });
+      navigate({ to: "/w/$slug", params: { slug } });
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to create workspace");
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[createWorkspace]", err);
+      toast.error(msg || "Failed to create workspace");
     } finally {
       setLoading(false);
     }

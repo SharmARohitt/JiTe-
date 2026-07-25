@@ -6,9 +6,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { formatRelativeTime, initialsFromName } from "@/lib/jite-utils";
 import { ConvertToTaskDialog } from "./ConvertToTaskDialog";
-import { Pin, Sparkles, Send } from "lucide-react";
+import { Pin, Sparkles, Send, MessageSquare } from "lucide-react";
 import { EmptyState } from "./EmptyState";
-import { MessageSquare } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type Member = {
   user_id: string;
@@ -51,9 +51,7 @@ export function RoomChat({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "messages", filter: `room_id=eq.${roomId}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["messages", roomId] });
-        },
+        () => qc.invalidateQueries({ queryKey: ["messages", roomId] }),
       )
       .subscribe();
     return () => {
@@ -92,94 +90,138 @@ export function RoomChat({
       .update({ is_pinned: !pinned })
       .eq("id", messageId);
     if (error) toast.error(error.message);
+    else qc.invalidateQueries({ queryKey: ["messages", roomId] });
   }
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
         {messages?.length === 0 && (
           <EmptyState
             icon={MessageSquare}
             title="Start the conversation"
-            description="Messages posted here can be pinned or converted into tasks in one click."
+            description="Messages here can be pinned or converted into tasks with one click."
           />
         )}
-        {(messages ?? []).map((m) => {
+
+        {(messages ?? []).map((m, i) => {
+          const prev = (messages ?? [])[i - 1];
           const name = m.profiles?.full_name || m.profiles?.email || "Member";
+          const prevName = prev?.profiles?.full_name || prev?.profiles?.email;
+          const grouped =
+            prev &&
+            prevName === name &&
+            new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60 * 1000;
+
           return (
             <div
               key={m.id}
-              className="group flex gap-3 rounded-lg px-2 py-1.5 hover:bg-zinc-900/40 transition-colors"
+              className={cn(
+                "group flex gap-3 rounded-lg px-3 py-1.5 hover:bg-white/[0.03] transition-colors",
+                grouped ? "mt-0.5" : "mt-3",
+              )}
             >
-              <div className="size-8 rounded-full bg-zinc-800 grid place-items-center text-xs font-medium text-zinc-200 shrink-0">
-                {initialsFromName(name)}
+              {/* Avatar — only show for first in group */}
+              <div className="size-8 shrink-0 mt-0.5">
+                {!grouped ? (
+                  <div className="size-8 rounded-full bg-gradient-to-br from-zinc-700 to-zinc-900 ring-1 ring-white/10 grid place-items-center text-[11px] font-semibold text-zinc-300">
+                    {initialsFromName(name)}
+                  </div>
+                ) : null}
               </div>
+
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-sm font-medium text-zinc-100">{name}</span>
-                  <span className="text-[11px] text-zinc-600">
-                    {formatRelativeTime(m.created_at)}
-                  </span>
-                  {m.is_pinned && (
-                    <span className="text-[10px] uppercase tracking-wider text-amber-400/80 flex items-center gap-1">
-                      <Pin className="size-3" /> pinned
+                {!grouped && (
+                  <div className="flex items-baseline gap-2 mb-0.5">
+                    <span className="text-sm font-semibold text-zinc-200">{name}</span>
+                    <span className="text-[10px] text-zinc-600">
+                      {formatRelativeTime(m.created_at)}
                     </span>
-                  )}
-                </div>
-                <div className="text-sm text-zinc-300 whitespace-pre-wrap break-words">
+                    {m.is_pinned && (
+                      <span className="text-[10px] text-amber-500/70 flex items-center gap-0.5">
+                        <Pin className="size-2.5" /> pinned
+                      </span>
+                    )}
+                  </div>
+                )}
+                <p className="text-sm text-zinc-300 whitespace-pre-wrap break-words leading-relaxed">
                   {m.content}
-                </div>
+                </p>
               </div>
-              <div className="opacity-0 group-hover:opacity-100 flex items-start gap-1 shrink-0">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 px-2 text-zinc-400"
+
+              {/* Hover actions */}
+              <div className="opacity-0 group-hover:opacity-100 flex items-start gap-1 shrink-0 pt-0.5 transition-opacity">
+                <button
                   onClick={() => togglePin(m.id, !!m.is_pinned)}
+                  title={m.is_pinned ? "Unpin" : "Pin"}
+                  className={cn(
+                    "size-7 flex items-center justify-center rounded-md text-xs transition-colors",
+                    m.is_pinned
+                      ? "text-amber-400 bg-amber-950/30 hover:bg-amber-950/50"
+                      : "text-zinc-600 hover:text-zinc-300 hover:bg-white/[0.06]",
+                  )}
                 >
                   <Pin className="size-3.5" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 px-2 text-zinc-400"
+                </button>
+                <button
                   onClick={() => {
                     setConvertSource({ id: m.id, content: m.content });
                     setConvertOpen(true);
                   }}
+                  title="Convert to task"
+                  className="size-7 flex items-center justify-center rounded-md text-zinc-600 hover:text-violet-300 hover:bg-violet-950/30 transition-colors"
                 >
-                  <Sparkles className="size-3.5 mr-1" /> Task
-                </Button>
+                  <Sparkles className="size-3.5" />
+                </button>
               </div>
             </div>
           );
         })}
         <div ref={endRef} />
       </div>
-      <form onSubmit={send} className="border-t border-zinc-800 p-4 bg-zinc-950/60">
-        <div className="flex gap-2 items-end">
-          <Textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
+
+      {/* Composer */}
+      <div
+        className="shrink-0 px-4 pb-4 pt-2 border-t"
+        style={{ borderColor: "oklch(0.18 0.005 265)" }}
+      >
+        <form onSubmit={send}>
+          <div
+            className="flex gap-2 items-end rounded-xl border p-2"
+            style={{
+              background: "oklch(0.12 0.005 265)",
+              borderColor: "oklch(0.22 0.005 265)",
             }}
-            placeholder="Message the room… (Enter to send, Shift+Enter for newline)"
-            className="bg-zinc-900/60 border-zinc-800 min-h-[44px] max-h-40 resize-none"
-            rows={1}
-          />
-          <Button
-            type="submit"
-            disabled={sending || !content.trim()}
-            className="bg-zinc-100 text-black hover:bg-white h-11"
           >
-            <Send className="size-4" />
-          </Button>
-        </div>
-      </form>
+            <Textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+              placeholder="Message the room…  (Enter to send, Shift+Enter for newline)"
+              className="flex-1 bg-transparent border-0 text-sm text-zinc-200 placeholder:text-zinc-600 resize-none min-h-[36px] max-h-40 focus-visible:ring-0 focus-visible:ring-offset-0 px-1 py-0.5"
+              rows={1}
+            />
+            <Button
+              type="submit"
+              disabled={sending || !content.trim()}
+              size="sm"
+              className="h-8 w-8 p-0 shrink-0 bg-zinc-200 hover:bg-white text-black rounded-lg disabled:opacity-30"
+            >
+              <Send className="size-3.5" />
+            </Button>
+          </div>
+          <p className="text-[10px] text-zinc-700 mt-1.5 px-1">
+            Enter to send · Shift+Enter for new line · Hover a message to pin or convert to task
+          </p>
+        </form>
+      </div>
+
       <ConvertToTaskDialog
         open={convertOpen}
         onOpenChange={setConvertOpen}
