@@ -5,7 +5,7 @@ export const Route = createFileRoute("/_authenticated/app")({
   beforeLoad: async () => {
     const { data: userData } = await supabase.auth.getUser();
     const user = userData.user;
-    if (!user) throw redirect({ to: "/auth" });
+    if (!user) throw redirect({ to: "/auth", search: { mode: "signin" } });
     const { data: memberships } = await supabase
       .from("workspace_members")
       .select("workspace_id, workspaces(slug)")

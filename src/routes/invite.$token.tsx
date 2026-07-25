@@ -40,7 +40,10 @@ function AcceptInvitePage() {
         user_id: user.id,
         role: invite.role,
       });
-      if (memErr && !memErr.message.includes("duplicate")) throw memErr;
+      // Ignore duplicate membership (user already joined via another path)
+      if (memErr && !memErr.code?.startsWith("23") && !memErr.message?.includes("duplicate")) {
+        throw memErr;
+      }
       await supabase
         .from("invitations")
         .update({
@@ -147,7 +150,7 @@ function AcceptInvitePage() {
                   className="w-full"
                   onClick={async () => {
                     await supabase.auth.signOut();
-                    navigate({ to: "/auth" });
+                    navigate({ to: "/auth", search: { mode: "signin" } });
                   }}
                 >
                   Sign out

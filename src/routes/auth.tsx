@@ -33,7 +33,9 @@ const schema = z.object({
 
 function AuthPage() {
   const { mode: initialMode } = Route.useSearch();
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(
+    initialMode as "signin" | "signup" | "forgot",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");

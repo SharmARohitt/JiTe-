@@ -36,6 +36,7 @@ type Task = {
   priority: string;
   assignee_id: string | null;
   due_date: string | null;
+  room_id: string | null;
 };
 
 export function RoomBoard({
@@ -59,7 +60,7 @@ export function RoomBoard({
     queryFn: async () => {
       let q = supabase
         .from("tasks")
-        .select("id, title, status, priority, assignee_id, due_date")
+        .select("id, title, status, priority, assignee_id, due_date, room_id")
         .eq("workspace_id", workspaceId);
       if (roomId) q = q.eq("room_id", roomId);
       const { data, error } = await q.order("created_at", { ascending: false });
@@ -72,7 +73,12 @@ export function RoomBoard({
   useEffect(() => {
     const channelId = roomId ? `board-room-${roomId}` : `board-ws-${workspaceId}`;
     const filter = roomId
-      ? { event: "*" as const, schema: "public" as const, table: "tasks", filter: `room_id=eq.${roomId}` }
+      ? {
+          event: "*" as const,
+          schema: "public" as const,
+          table: "tasks",
+          filter: `room_id=eq.${roomId}`,
+        }
       : { event: "*" as const, schema: "public" as const, table: "tasks" };
     const ch = supabase
       .channel(channelId)
@@ -114,10 +120,7 @@ export function RoomBoard({
       (old ?? []).map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)),
     );
 
-    const { error } = await supabase
-      .from("tasks")
-      .update({ status: newStatus })
-      .eq("id", taskId);
+    const { error } = await supabase.from("tasks").update({ status: newStatus }).eq("id", taskId);
 
     if (error) {
       toast.error(error.message);

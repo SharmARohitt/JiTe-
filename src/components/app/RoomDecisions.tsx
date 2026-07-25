@@ -42,9 +42,7 @@ export function RoomDecisions({ workspaceId, roomId }: { workspaceId: string; ro
 
   // Realtime: decisions pinned by others appear immediately
   useEffect(() => {
-    const channelId = roomId
-      ? `decisions-room-${roomId}`
-      : `decisions-ws-${workspaceId}`;
+    const channelId = roomId ? `decisions-room-${roomId}` : `decisions-ws-${workspaceId}`;
     const filter = roomId
       ? {
           event: "*" as const,
