@@ -55,8 +55,9 @@ export function RoomFiles({ workspaceId, roomId }: { workspaceId: string; roomId
   async function handleFile(f: File) {
     setUploading(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const uid = userData.user!.id;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const uid = sessionData.session?.user.id;
+      if (!uid) throw new Error("Not signed in");
       const path = `${workspaceId}/${roomId}/${crypto.randomUUID()}-${f.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const up = await supabase.storage.from("files").upload(path, f, { contentType: f.type });
       if (up.error) throw up.error;

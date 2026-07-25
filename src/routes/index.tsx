@@ -1,300 +1,724 @@
-import { createFileRoute } from "@tanstack/react-router";
+import React, { lazy, Suspense, useEffect, useRef } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  MessageSquare,
+  CheckSquare,
+  GitBranch,
+  BookMarked,
+  Activity,
+  Users,
+  LayoutGrid,
+  Zap,
+  ArrowRight,
+  ChevronRight,
+  Star,
+} from "lucide-react";
 
-export const Route = createFileRoute("/")({
-  component: LandingPage,
-});
+// ─── Lazy-load the Globe (uses Three.js + d3-geo, loaded on demand) ─────────
+const GlobeLazy = lazy(() =>
+  import("@/components/landing/Globe").then((m) => ({ default: m.Globe })),
+);
 
+// ─── Route export (must stay exactly as-is) ─────────────────────────────────
+export const Route = createFileRoute("/")({ component: LandingPage });
+
+// ─── Scroll-reveal hook ──────────────────────────────────────────────────────
+function useReveal() {
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) {
+      el.style.opacity = "1";
+      el.style.transform = "none";
+      return;
+    }
+    el.style.opacity = "0";
+    el.style.transform = "translateY(28px)";
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          el.style.transition = "opacity 0.75s cubic-bezier(0.16,1,0.3,1), transform 0.75s cubic-bezier(0.16,1,0.3,1)";
+          el.style.opacity = "1";
+          el.style.transform = "none";
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.12 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  return ref as React.RefObject<HTMLElement>;
+}
+
+// ─── Root page ───────────────────────────────────────────────────────────────
 function LandingPage() {
   return (
     <div
-      className="min-h-screen bg-background text-zinc-300 selection:bg-zinc-500/30"
-      style={{ fontFamily: "'Inter', ui-sans-serif, system-ui, sans-serif" }}
+      className="min-h-screen selection:bg-zinc-500/30"
+      style={{
+        background: "oklch(0.08 0.004 265)",
+        color: "oklch(0.96 0 0)",
+        fontFamily: "'Inter', ui-sans-serif, system-ui, sans-serif",
+      }}
     >
       <Nav />
       <Hero />
-      <Features />
-      <Workflow />
-      <Audiences />
+      <WorkflowSteps />
+      <FeaturesGrid />
+      <ProductPreview />
       <Testimonials />
       <Pricing />
-      <CTA />
+      <CtaSection />
       <Footer />
     </div>
   );
 }
 
+// ─── Logo ────────────────────────────────────────────────────────────────────
 function Logo({ size = "text-base" }: { size?: string }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="size-6 bg-zinc-100 rounded-[6px] grid place-items-center shadow-[0_0_16px_rgba(255,255,255,0.15)]">
-        <div className="size-2.5 bg-black rounded-[2px]" />
+    <div className="flex items-center gap-2.5">
+      <div
+        className="size-7 rounded-[7px] grid place-items-center"
+        style={{
+          background: "oklch(0.96 0 0)",
+          boxShadow: "0 0 20px rgba(255,255,255,0.18), 0 0 40px rgba(255,255,255,0.06)",
+        }}
+      >
+        <div className="size-3 rounded-[3px]" style={{ background: "oklch(0.08 0.004 265)" }} />
       </div>
-      <span className={`${size} text-zinc-100 font-semibold tracking-tight`}>
-        JiTe<sup className="text-[0.55em] ml-0.5 opacity-80">2</sup>
+      <span
+        className={`${size} font-semibold tracking-tight`}
+        style={{ color: "oklch(0.96 0 0)" }}
+      >
+        JiTe<sup className="text-[0.52em] ml-[1px] opacity-75">2</sup>
       </span>
     </div>
   );
 }
 
+// ─── Nav ─────────────────────────────────────────────────────────────────────
 function Nav() {
   return (
-    <nav className="fixed top-0 w-full z-50 border-b border-white/5 bg-background/70 backdrop-blur-md">
+    <nav
+      className="fixed top-0 w-full z-50"
+      style={{
+        borderBottom: "1px solid rgba(255,255,255,0.06)",
+        background: "rgba(8,8,12,0.75)",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
+      }}
+    >
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-        <Logo />
-        <div className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
-          <a href="#product" className="hover:text-zinc-100 transition-colors">
-            Product
-          </a>
-          <a href="#method" className="hover:text-zinc-100 transition-colors">
-            Method
-          </a>
-          <a href="#audience" className="hover:text-zinc-100 transition-colors">
-            Solutions
-          </a>
-          <a href="#pricing" className="hover:text-zinc-100 transition-colors">
-            Pricing
-          </a>
+        <Link to="/">
+          <Logo />
+        </Link>
+
+        <div className="hidden md:flex items-center gap-8 text-sm font-medium" style={{ color: "oklch(0.6 0.005 265)" }}>
+          {[
+            ["#product", "Product"],
+            ["#method", "Method"],
+            ["#solutions", "Solutions"],
+            ["#pricing", "Pricing"],
+          ].map(([href, label]) => (
+            <a
+              key={label}
+              href={href}
+              className="transition-colors duration-200"
+              style={{ color: "oklch(0.55 0.005 265)" }}
+              onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = "oklch(0.96 0 0)")}
+              onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = "oklch(0.55 0.005 265)")}
+            >
+              {label}
+            </a>
+          ))}
         </div>
+
         <div className="flex items-center gap-3">
-          <a
-            href="/auth"
-            className="hidden sm:inline text-sm font-medium text-zinc-400 px-3 py-2 hover:text-zinc-100 transition-colors"
+          <Link
+            to="/auth"
+            search={{ mode: "signin" } as never}
+            className="hidden sm:inline text-sm font-medium px-3 py-2 rounded transition-colors duration-200"
+            style={{ color: "oklch(0.55 0.005 265)" }}
+            onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = "oklch(0.96 0 0)")}
+            onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = "oklch(0.55 0.005 265)")}
           >
             Sign in
-          </a>
-          <a
-            href="/auth?mode=signup"
-            className="text-sm font-medium bg-zinc-100 text-black px-4 py-2 rounded-md ring-1 ring-zinc-100/50 hover:bg-white transition-colors"
+          </Link>
+          <Link
+            to="/auth"
+            search={{ mode: "signup" } as never}
+            className="text-sm font-medium px-4 py-2 rounded-md transition-colors duration-200"
+            style={{
+              background: "oklch(0.96 0 0)",
+              color: "oklch(0.08 0.004 265)",
+            }}
+            onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = "#ffffff")}
+            onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = "oklch(0.96 0 0)")}
           >
             Start Building
-          </a>
+          </Link>
         </div>
       </div>
     </nav>
   );
 }
 
+// ─── Hero ─────────────────────────────────────────────────────────────────────
 function Hero() {
-  return (
-    <section id="product" className="pt-32 pb-20 px-6 relative overflow-hidden">
-      <div className="absolute top-40 left-1/2 -translate-x-1/2 size-[600px] bg-zinc-500/[0.06] blur-[140px] rounded-full pointer-events-none" />
-      <div className="max-w-7xl mx-auto relative">
-        <div className="flex flex-col items-center text-center animate-rise">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 ring-1 ring-zinc-800 text-[11px] font-medium tracking-wider uppercase text-zinc-500 mb-8">
-            <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
-            Early access · Workspaces opening now
-          </div>
-          <h1 className="text-5xl md:text-7xl font-semibold text-zinc-100 tracking-tight leading-[1.05] text-balance mb-6 max-w-4xl">
-            From conversation <br />
-            <span className="text-zinc-500">to execution.</span>
-          </h1>
-          <p className="text-lg md:text-xl text-zinc-400 max-w-[56ch] text-pretty mb-10 leading-relaxed">
-            A unified workspace where teams chat, capture decisions, and drive tasks forward without
-            the fragmentation of multiple tools.
-          </p>
-          <div className="flex flex-wrap justify-center gap-4">
-            <a
-              href="/auth?mode=signup"
-              className="px-6 py-3 bg-zinc-100 text-black font-medium rounded-md text-sm ring-1 ring-zinc-100 hover:bg-white transition-transform active:scale-95"
-            >
-              Start Building
-            </a>
-            <a
-              href="/auth"
-              className="px-6 py-3 bg-zinc-900 text-zinc-300 font-medium rounded-md text-sm ring-1 ring-zinc-800 hover:bg-zinc-800 transition-colors"
-            >
-              Sign in
-            </a>
-          </div>
-        </div>
+  const leftRef = useRef<HTMLDivElement>(null);
 
-        {/* 3D Product Preview */}
-        <div className="mt-24 hero-perspective relative max-w-5xl mx-auto">
-          <div className="card-depth glass-card rounded-2xl border border-zinc-800/60 overflow-hidden relative">
-            <div className="grid grid-cols-12 min-h-[520px]">
-              {/* Chat */}
-              <div className="col-span-12 md:col-span-4 border-b md:border-b-0 md:border-r border-zinc-800/60 p-6 flex flex-col gap-4 bg-black/20">
-                <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Active Discussion · #core-engine
-                </div>
-                <div className="flex flex-col gap-6">
-                  <div className="flex gap-3">
-                    <div className="size-8 shrink-0 rounded-full bg-gradient-to-br from-zinc-700 to-zinc-900 ring-1 ring-white/10" />
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="text-xs font-medium text-zinc-200">Sarah Chen</div>
-                      <div className="text-sm text-zinc-400 leading-snug">
-                        The API endpoints for the dashboard need to be refactored for the Q3
-                        release.
-                      </div>
-                    </div>
+  useEffect(() => {
+    const el = leftRef.current;
+    if (!el) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) return;
+    el.style.opacity = "0";
+    el.style.transform = "translateY(32px)";
+    const raf = requestAnimationFrame(() => {
+      el.style.transition = "opacity 1s cubic-bezier(0.16,1,0.3,1), transform 1s cubic-bezier(0.16,1,0.3,1)";
+      el.style.opacity = "1";
+      el.style.transform = "none";
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return (
+    <section
+      id="product"
+      className="relative min-h-screen flex items-center overflow-hidden pt-16"
+    >
+      {/* Radial glow background */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(ellipse 80% 60% at 50% 40%, rgba(148,163,184,0.055) 0%, transparent 70%)",
+        }}
+      />
+      {/* Grid texture */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-[0.025]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)",
+          backgroundSize: "64px 64px",
+        }}
+      />
+
+      <div className="max-w-7xl mx-auto px-6 w-full py-20 lg:py-0">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center min-h-[calc(100vh-4rem)]">
+          {/* Left — copy */}
+          <div ref={leftRef} className="flex flex-col items-start">
+            {/* Badge */}
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-medium tracking-wider uppercase mb-8"
+              style={{
+                background: "oklch(0.11 0.005 265)",
+                border: "1px solid rgba(255,255,255,0.08)",
+                color: "oklch(0.55 0.005 265)",
+              }}
+            >
+              <span
+                className="size-1.5 rounded-full"
+                style={{
+                  background: "#34d399",
+                  boxShadow: "0 0 8px rgba(52,211,153,0.7)",
+                }}
+              />
+              Early Access · Workspaces opening now
+            </div>
+
+            {/* Headline */}
+            <h1
+              className="text-5xl sm:text-6xl xl:text-7xl font-semibold tracking-tight leading-[1.04] mb-6"
+              style={{ color: "oklch(0.96 0 0)" }}
+            >
+              Where conversations
+              <br />
+              <span style={{ color: "oklch(0.48 0.005 265)" }}>become execution.</span>
+            </h1>
+
+            {/* Subtext */}
+            <p
+              className="text-lg leading-relaxed max-w-[52ch] mb-10"
+              style={{ color: "oklch(0.55 0.005 265)" }}
+            >
+              JiTe² unifies chat, decisions, tasks and progress in one cinematic workspace. No tool
+              fragmentation.
+            </p>
+
+            {/* CTAs */}
+            <div className="flex flex-wrap gap-4">
+              <Link
+                to="/auth"
+                search={{ mode: "signup" } as never}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-md text-sm font-medium transition-all duration-200 active:scale-[0.97]"
+                style={{ background: "oklch(0.96 0 0)", color: "oklch(0.08 0.004 265)" }}
+                onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = "#ffffff")}
+                onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = "oklch(0.96 0 0)")}
+              >
+                Start Building <ArrowRight className="size-4" />
+              </Link>
+              <Link
+                to="/auth"
+                search={{ mode: "signin" } as never}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-md text-sm font-medium transition-colors duration-200"
+                style={{
+                  background: "oklch(0.11 0.005 265)",
+                  color: "oklch(0.72 0 0)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                }}
+                onMouseEnter={(e) => {
+                  const el = e.currentTarget as HTMLAnchorElement;
+                  el.style.background = "oklch(0.145 0.005 265)";
+                  el.style.color = "oklch(0.96 0 0)";
+                }}
+                onMouseLeave={(e) => {
+                  const el = e.currentTarget as HTMLAnchorElement;
+                  el.style.background = "oklch(0.11 0.005 265)";
+                  el.style.color = "oklch(0.72 0 0)";
+                }}
+              >
+                Sign in
+              </Link>
+            </div>
+
+            {/* Social proof strip */}
+            <div className="mt-12 flex items-center gap-5">
+              {/* Avatar stack with real-looking faces */}
+              <div className="flex -space-x-3">
+                {[
+                  {
+                    bg: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+                    initials: "S",
+                    title: "Sarah · Eng Lead",
+                  },
+                  {
+                    bg: "linear-gradient(135deg, #0891b2 0%, #0e7490 100%)",
+                    initials: "M",
+                    title: "Marcus · Founder",
+                  },
+                  {
+                    bg: "linear-gradient(135deg, #059669 0%, #047857 100%)",
+                    initials: "P",
+                    title: "Priya · Designer",
+                  },
+                  {
+                    bg: "linear-gradient(135deg, #d97706 0%, #b45309 100%)",
+                    initials: "D",
+                    title: "Diego · PM",
+                  },
+                  {
+                    bg: "linear-gradient(135deg, #db2777 0%, #be185d 100%)",
+                    initials: "L",
+                    title: "Lena · CTO",
+                  },
+                ].map((a, i) => (
+                  <div
+                    key={i}
+                    title={a.title}
+                    className="size-9 rounded-full ring-[2.5px] ring-black grid place-items-center text-[13px] font-bold text-white shrink-0 select-none"
+                    style={{ background: a.bg, zIndex: 5 - i }}
+                  >
+                    {a.initials}
                   </div>
-                  <div className="flex gap-3 relative">
-                    <div className="absolute -inset-2 bg-zinc-100/5 rounded-lg border border-zinc-100/20" />
-                    <div className="size-8 shrink-0 rounded-full bg-gradient-to-br from-zinc-600 to-zinc-800 ring-1 ring-white/10 relative z-10" />
-                    <div className="space-y-1.5 relative z-10 min-w-0">
-                      <div className="text-xs font-medium text-zinc-200">Marcus V.</div>
-                      <div className="text-sm text-zinc-400 leading-snug">
-                        Agreed. Let's convert this to a task and assign it to the Infra team.
-                      </div>
-                      <div className="pt-1">
-                        <span className="text-[9px] font-mono uppercase tracking-widest text-zinc-500">
-                          ⌘ + T · Convert to task
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-auto h-10 rounded-lg border border-zinc-800 bg-zinc-950/40 flex items-center px-3">
-                  <span className="text-xs text-zinc-600">Type to discuss…</span>
+                ))}
+                {/* +N badge */}
+                <div
+                  className="size-9 rounded-full ring-[2.5px] ring-black grid place-items-center text-[11px] font-bold shrink-0"
+                  style={{
+                    background: "oklch(0.16 0.005 265)",
+                    color: "oklch(0.60 0 0)",
+                    zIndex: 0,
+                  }}
+                >
+                  +195
                 </div>
               </div>
 
-              {/* Board */}
-              <div className="col-span-12 md:col-span-8 p-8 bg-black/40">
-                <div className="flex items-center justify-between mb-8">
-                  <div className="flex items-center gap-4">
-                    <div className="h-px w-8 bg-zinc-700" />
-                    <div className="text-xs font-medium text-zinc-500">In Progress Board</div>
-                  </div>
-                  <div className="flex gap-2">
-                    <div className="size-3 rounded-full bg-zinc-800" />
-                    <div className="size-3 rounded-full bg-zinc-800" />
-                  </div>
+              {/* Rating + text */}
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-1.5">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="size-3.5 fill-amber-400 text-amber-400" />
+                  ))}
+                  <span
+                    className="text-xs font-semibold ml-1"
+                    style={{ color: "oklch(0.72 0 0)" }}
+                  >
+                    5.0
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-zinc-900 border border-zinc-800 shadow-lg shadow-black/40">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                          Infrastructure
-                        </span>
-                        <div className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]" />
-                      </div>
-                      <div className="text-sm text-zinc-100 font-medium mb-4 leading-snug">
-                        Refactor Dashboard API Endpoints
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex -space-x-2">
-                          <div className="size-6 rounded-full ring-2 ring-black bg-zinc-700" />
-                          <div className="size-6 rounded-full ring-2 ring-black bg-zinc-600" />
-                        </div>
-                        <div className="text-[10px] text-zinc-500">Due in 2d</div>
-                      </div>
-                    </div>
-                    <div className="p-4 rounded-xl bg-zinc-900/70 border border-zinc-800 shadow-lg shadow-black/30">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400">
-                          Design
-                        </span>
-                        <div className="size-2 rounded-full bg-amber-400" />
-                      </div>
-                      <div className="text-sm text-zinc-200 font-medium leading-snug">
-                        Motion pass on room switcher
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-4">
-                    <div className="p-4 rounded-xl bg-zinc-900/50 border border-dashed border-zinc-800 h-32 flex items-center justify-center animate-float">
-                      <span className="text-xs text-zinc-500 font-medium">
-                        Drop message here → Task
-                      </span>
-                    </div>
-                    <div className="p-4 rounded-xl bg-zinc-900/70 border border-zinc-800 shadow-lg shadow-black/30">
-                      <div className="text-[10px] font-mono text-zinc-500 mb-2">
-                        AI SUMMARY · 3 messages
-                      </div>
-                      <div className="text-xs text-zinc-300 leading-relaxed">
-                        Team decided to prioritize the API refactor before the Q3 release. Marcus to
-                        own execution.
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <p className="text-xs leading-tight" style={{ color: "oklch(0.42 0.005 265)" }}>
+                  <span style={{ color: "oklch(0.62 0 0)" }} className="font-medium">
+                    200+ teams
+                  </span>{" "}
+                  already building on JiTe²
+                </p>
               </div>
             </div>
           </div>
-          <div className="absolute -top-12 -right-12 size-64 bg-zinc-400/10 blur-[100px] rounded-full pointer-events-none" />
-          <div className="absolute -bottom-12 -left-12 size-64 bg-zinc-400/10 blur-[100px] rounded-full pointer-events-none" />
+
+          {/* Right — Globe */}
+          <div className="relative hidden lg:flex items-center justify-center">
+            {/* Outer glow rings */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  "radial-gradient(ellipse 70% 70% at 50% 50%, rgba(52,211,153,0.04) 0%, transparent 65%)",
+              }}
+            />
+
+            {/* Globe container */}
+            <div
+              className="relative"
+              style={{ width: "520px", height: "520px" }}
+            >
+              {/* Subtle ring behind globe */}
+              <div
+                className="absolute inset-0 rounded-full pointer-events-none"
+                style={{
+                  border: "1px solid rgba(255,255,255,0.04)",
+                  boxShadow:
+                    "0 0 80px rgba(52,211,153,0.06), 0 0 160px rgba(52,211,153,0.03)",
+                }}
+              />
+
+              <Suspense
+                fallback={
+                  <div
+                    className="w-full h-full rounded-full flex items-center justify-center"
+                    style={{ background: "oklch(0.10 0.005 265)" }}
+                  >
+                    <div
+                      className="size-8 rounded-full border-2 animate-spin"
+                      style={{
+                        borderColor: "rgba(52,211,153,0.3)",
+                        borderTopColor: "#34d399",
+                      }}
+                    />
+                  </div>
+                }
+              >
+                <GlobeLazy
+                  speed={1.4}
+                  smoothing={8}
+                  dotColor="#6b7280"
+                  dotSize={3}
+                  dotDensity={7}
+                  scale={8}
+                  stopOnHover={true}
+                  direction="left"
+                  initialLat={20}
+                  initialLng={15}
+                  oceanColor="#08080c"
+                  outlineColor="#2a2a38"
+                  outlineWidth={1}
+                  graticuleColor="#141420"
+                  showGrid={true}
+                  dragSpeed={4}
+                  detail={5}
+                  markers={[
+                    { lat: 40.71, lng: -74.0 },   // New York
+                    { lat: 51.51, lng: -0.12 },    // London
+                    { lat: 35.68, lng: 139.69 },   // Tokyo
+                    { lat: 28.61, lng: 77.21 },    // Delhi
+                    { lat: -33.87, lng: 151.21 },  // Sydney
+                    { lat: 48.85, lng: 2.35 },     // Paris
+                    { lat: 1.35, lng: 103.82 },    // Singapore
+                    { lat: -23.55, lng: -46.63 },  // São Paulo
+                    { lat: 55.75, lng: 37.62 },    // Moscow
+                    { lat: 37.77, lng: -122.42 },  // San Francisco
+                  ]}
+                  markerColor="#34d399"
+                  markerSize={42}
+                  style={{ width: "100%", height: "100%" }}
+                />
+              </Suspense>
+
+              {/* Subtle bottom fade so globe bleeds into page */}
+              <div
+                className="absolute bottom-0 inset-x-0 h-24 pointer-events-none"
+                style={{
+                  background:
+                    "linear-gradient(to top, oklch(0.08 0.004 265) 0%, transparent 100%)",
+                }}
+              />
+            </div>
+
+            {/* Floating stat pills */}
+            <div
+              className="absolute top-16 -left-4 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium"
+              style={{
+                background: "oklch(0.12 0.005 265)",
+                border: "1px solid rgba(52,211,153,0.2)",
+                color: "oklch(0.72 0 0)",
+                boxShadow: "0 0 20px rgba(52,211,153,0.08)",
+              }}
+            >
+              <span
+                className="size-2 rounded-full"
+                style={{ background: "#34d399", boxShadow: "0 0 6px rgba(52,211,153,0.8)" }}
+              />
+              200+ teams live
+            </div>
+
+            <div
+              className="absolute bottom-28 -right-2 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium"
+              style={{
+                background: "oklch(0.12 0.005 265)",
+                border: "1px solid rgba(255,255,255,0.08)",
+                color: "oklch(0.72 0 0)",
+              }}
+            >
+              <span
+                className="size-2 rounded-full"
+                style={{ background: "#818cf8", boxShadow: "0 0 6px rgba(129,140,248,0.7)" }}
+              />
+              Real-time sync
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes shimmer {
+          0%, 100% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+        }
+      `}</style>
+    </section>
+  );
+}
+
+// ─── Workflow Steps ──────────────────────────────────────────────────────────
+const STEPS = [
+  {
+    n: "01",
+    t: "Talk",
+    icon: <MessageSquare className="size-5" />,
+    d: "Start a discussion in a project room. Every message is indexed and searchable.",
+  },
+  {
+    n: "02",
+    t: "Decide",
+    icon: <BookMarked className="size-5" />,
+    d: "Pin critical decisions to the ledger. Nothing gets buried in chat ever again.",
+  },
+  {
+    n: "03",
+    t: "Convert",
+    icon: <GitBranch className="size-5" />,
+    d: "Turn any message into a structured task with a single keystroke. Context carries over.",
+  },
+  {
+    n: "04",
+    t: "Execute",
+    icon: <CheckSquare className="size-5" />,
+    d: "Track progress on boards and activity feeds. Everyone knows the current state.",
+  },
+  {
+    n: "05",
+    t: "Ship",
+    icon: <Zap className="size-5" />,
+    d: "Close out work with a full audit trail from first word to shipped feature.",
+  },
+];
+
+function WorkflowSteps() {
+  const ref = useReveal();
+  return (
+    <section id="method" className="py-32 px-6" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-16">
+          <div className="text-[10px] font-mono uppercase tracking-widest mb-3" style={{ color: "oklch(0.42 0.005 265)" }}>
+            The Method
+          </div>
+          <h2
+            className="text-4xl md:text-5xl font-semibold tracking-tight"
+            style={{ color: "oklch(0.96 0 0)" }}
+          >
+            Five steps from idea to shipped.
+          </h2>
+        </div>
+
+        <div
+          ref={ref as React.RefObject<HTMLDivElement>}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"
+        >
+          {STEPS.map((s, i) => (
+            <div
+              key={s.n}
+              className="relative p-6 rounded-2xl flex flex-col gap-4 group transition-all duration-300"
+              style={{
+                background: "oklch(0.11 0.005 265)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLDivElement).style.border = "1px solid rgba(255,255,255,0.10)";
+                (e.currentTarget as HTMLDivElement).style.background = "oklch(0.13 0.005 265)";
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLDivElement).style.border = "1px solid rgba(255,255,255,0.06)";
+                (e.currentTarget as HTMLDivElement).style.background = "oklch(0.11 0.005 265)";
+              }}
+            >
+              <span
+                className="text-[10px] font-mono tabular-nums"
+                style={{ color: "oklch(0.35 0.005 265)" }}
+              >
+                {s.n}
+              </span>
+              <div
+                className="size-10 rounded-lg flex items-center justify-center"
+                style={{
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(255,255,255,0.07)",
+                  color: "oklch(0.65 0 0)",
+                }}
+              >
+                {s.icon}
+              </div>
+              <div>
+                <h3
+                  className="text-sm font-semibold mb-1.5"
+                  style={{ color: "oklch(0.92 0 0)" }}
+                >
+                  {s.t}
+                </h3>
+                <p className="text-xs leading-relaxed" style={{ color: "oklch(0.48 0.005 265)" }}>
+                  {s.d}
+                </p>
+              </div>
+              {/* Connector arrow (all but last) */}
+              {i < STEPS.length - 1 && (
+                <ChevronRight
+                  className="absolute -right-2 top-1/2 -translate-y-1/2 size-4 hidden lg:block z-10"
+                  style={{ color: "oklch(0.28 0.005 265)" }}
+                />
+              )}
+            </div>
+          ))}
         </div>
       </div>
     </section>
   );
 }
 
-const features = [
+// ─── Features Grid ────────────────────────────────────────────────────────────
+const FEATURES = [
   {
+    icon: <MessageSquare className="size-5" />,
     title: "Chat to Task",
-    body: "Convert any discussion into a structured task with a single click. Context is preserved automatically.",
-    icon: <div className="size-4 rounded-sm border border-zinc-400" />,
+    desc: "Convert any discussion into a structured task. Context is preserved automatically so nothing falls through the cracks.",
   },
   {
+    icon: <LayoutGrid className="size-5" />,
     title: "Project Rooms",
-    body: "Compartmentalized spaces for each stream of work. Every project stays clean and focused.",
-    icon: <div className="size-4 border border-zinc-400 rotate-45" />,
+    desc: "Compartmentalized spaces for each stream of work. Every project room stays clean and focused.",
   },
   {
-    title: "Task Boards",
-    body: "High-density Kanban engineered for speed. Drag, drop, and update statuses without friction.",
-    icon: (
-      <div className="flex gap-0.5">
-        <div className="w-1 h-4 bg-zinc-400" />
-        <div className="w-1 h-4 bg-zinc-400/60" />
-        <div className="w-1 h-4 bg-zinc-400/30" />
-      </div>
-    ),
+    icon: <CheckSquare className="size-5" />,
+    title: "Kanban Board",
+    desc: "High-density boards engineered for speed. Drag, drop, and update statuses without friction.",
   },
   {
+    icon: <BookMarked className="size-5" />,
     title: "Decision Logs",
-    body: "Never lose track of why a choice was made. Pin critical decisions permanently to the timeline.",
-    icon: <div className="w-4 h-1 bg-zinc-400 rounded-full" />,
+    desc: "Never lose track of why a choice was made. Pin critical decisions permanently to the ledger.",
   },
   {
+    icon: <Activity className="size-5" />,
     title: "Activity Timeline",
-    body: "A cinematic scroll of every change, comment, and shipped task across the workspace.",
-    icon: (
-      <div className="flex flex-col gap-0.5">
-        <div className="h-px w-4 bg-zinc-400" />
-        <div className="h-px w-3 bg-zinc-400/60" />
-        <div className="h-px w-2 bg-zinc-400/30" />
-      </div>
-    ),
+    desc: "A cinematic scroll of every change, comment, and shipped task across the workspace.",
   },
   {
-    title: "AI Intelligence",
-    body: "Automated summaries and action-item extraction. Let the OS synthesize noise into objectives.",
-    icon: <div className="size-4 rounded-full border-2 border-zinc-400 border-t-transparent" />,
+    icon: <Users className="size-5" />,
+    title: "Real-time Collaboration",
+    desc: "Presence indicators, live cursors and instant updates. Everyone is always in sync.",
   },
 ];
 
-function Features() {
+function FeaturesGrid() {
+  const ref = useReveal();
   return (
-    <section className="py-32 px-6 border-t border-zinc-900">
+    <section
+      id="solutions"
+      className="py-32 px-6"
+      style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}
+    >
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row justify-between items-end gap-8 mb-16">
-          <div className="max-w-xl">
-            <div className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-4">
+          <div>
+            <div
+              className="text-[10px] font-mono uppercase tracking-widest mb-3"
+              style={{ color: "oklch(0.42 0.005 265)" }}
+            >
               Capabilities
             </div>
-            <h2 className="text-4xl md:text-5xl font-semibold text-zinc-100 tracking-tight text-balance">
+            <h2
+              className="text-4xl md:text-5xl font-semibold tracking-tight"
+              style={{ color: "oklch(0.96 0 0)" }}
+            >
               Engineered for focus.
             </h2>
           </div>
-          <p className="text-zinc-400 max-w-sm leading-relaxed">
+          <p className="max-w-xs text-sm leading-relaxed" style={{ color: "oklch(0.48 0.005 265)" }}>
             JiTe² removes the friction between identifying a problem and tracking its resolution.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {features.map((f) => (
+        <div
+          ref={ref as React.RefObject<HTMLDivElement>}
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+        >
+          {FEATURES.map((f) => (
             <div
               key={f.title}
-              className="group p-8 rounded-2xl bg-zinc-900/40 border border-zinc-800 hover:border-zinc-700 hover:bg-zinc-900/70 transition-all"
+              className="p-7 rounded-2xl flex flex-col gap-5 transition-all duration-300 cursor-default"
+              style={{
+                background: "oklch(0.11 0.005 265)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
+              onMouseEnter={(e) => {
+                const el = e.currentTarget as HTMLDivElement;
+                el.style.border = "1px solid rgba(255,255,255,0.11)";
+                el.style.background = "oklch(0.13 0.005 265)";
+                el.style.transform = "translateY(-2px)";
+              }}
+              onMouseLeave={(e) => {
+                const el = e.currentTarget as HTMLDivElement;
+                el.style.border = "1px solid rgba(255,255,255,0.06)";
+                el.style.background = "oklch(0.11 0.005 265)";
+                el.style.transform = "none";
+              }}
             >
-              <div className="size-10 bg-zinc-100/5 rounded-lg border border-zinc-100/10 mb-6 flex items-center justify-center group-hover:bg-zinc-100/10 transition-colors">
+              <div
+                className="size-10 rounded-lg flex items-center justify-center"
+                style={{
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(255,255,255,0.07)",
+                  color: "oklch(0.65 0 0)",
+                }}
+              >
                 {f.icon}
               </div>
-              <h3 className="text-xl font-medium text-zinc-100 mb-3">{f.title}</h3>
-              <p className="text-zinc-400 text-sm leading-relaxed text-pretty">{f.body}</p>
+              <div>
+                <h3
+                  className="text-base font-semibold mb-2"
+                  style={{ color: "oklch(0.92 0 0)" }}
+                >
+                  {f.title}
+                </h3>
+                <p className="text-sm leading-relaxed" style={{ color: "oklch(0.48 0.005 265)" }}>
+                  {f.desc}
+                </p>
+              </div>
             </div>
           ))}
         </div>
@@ -303,160 +727,383 @@ function Features() {
   );
 }
 
-const workflow = [
-  { n: "01", t: "Talk", d: "Discuss in a project room. Context is preserved automatically." },
-  { n: "02", t: "Decide", d: "Pin critical decisions so nothing gets buried in chat." },
-  { n: "03", t: "Convert", d: "Extract action items from the message stream into tasks." },
-  { n: "04", t: "Execute", d: "Manage progress on integrated boards and activity feeds." },
-  { n: "05", t: "Finish", d: "Ship work with a clear audit trail from thought to done." },
-];
-
-function Workflow() {
+// ─── Product Preview (mock UI) ────────────────────────────────────────────────
+function ProductPreview() {
+  const ref = useReveal();
   return (
-    <section id="method" className="py-32 px-6 bg-zinc-950/60 border-t border-zinc-900">
+    <section
+      className="py-32 px-6"
+      style={{
+        borderTop: "1px solid rgba(255,255,255,0.05)",
+        background: "oklch(0.085 0.004 265)",
+      }}
+    >
       <div className="max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-20 items-start">
-          <div>
-            <div className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-4">
-              The Method
-            </div>
-            <h2 className="text-4xl md:text-5xl font-semibold text-zinc-100 tracking-tight text-balance mb-12">
-              A streamlined path from
-              <br />
-              idea to production.
-            </h2>
-            <div className="space-y-8">
-              {workflow.map((s) => (
-                <div key={s.n} className="flex gap-6">
-                  <span className="text-xs font-mono text-zinc-600 pt-1 tabular-nums">{s.n}</span>
-                  <div>
-                    <h4 className="text-zinc-100 font-medium mb-1">{s.t}</h4>
-                    <p className="text-sm text-zinc-500 max-w-[44ch] leading-relaxed">{s.d}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+        <div className="text-center mb-16">
+          <div
+            className="text-[10px] font-mono uppercase tracking-widest mb-3"
+            style={{ color: "oklch(0.42 0.005 265)" }}
+          >
+            Product
           </div>
-
-          <div className="relative">
-            <div className="w-full aspect-square glass-card rounded-3xl border border-zinc-800 overflow-hidden relative grid place-items-center">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.08),transparent_60%)]" />
-              {/* Layered floating task cards */}
-              <div className="relative w-4/5 aspect-[4/5]">
-                <div className="absolute inset-x-8 top-4 h-40 rounded-xl bg-zinc-900/80 border border-zinc-800 shadow-2xl shadow-black/50 rotate-[-6deg]" />
-                <div className="absolute inset-x-4 top-20 h-40 rounded-xl bg-zinc-900 border border-zinc-700 shadow-2xl shadow-black/60 rotate-[3deg] p-4 flex flex-col justify-between">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-mono">
-                      TASK-042
-                    </span>
-                    <div className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]" />
-                  </div>
-                  <div>
-                    <div className="text-sm text-zinc-100 font-medium leading-snug mb-2">
-                      Wire realtime updates to Kanban
-                    </div>
-                    <div className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest">
-                      From #core-engine
-                    </div>
-                  </div>
-                </div>
-                <div className="absolute inset-x-6 top-52 h-32 rounded-xl bg-zinc-900/60 border border-zinc-800 shadow-2xl shadow-black/40 rotate-[-2deg] animate-float" />
-              </div>
-            </div>
-
-            <div className="absolute -top-8 -left-8 p-5 glass-card rounded-xl border border-zinc-800 shadow-2xl hidden md:block">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
-                <span className="text-[10px] uppercase font-bold tracking-widest text-zinc-400">
-                  System Status
-                </span>
-              </div>
-              <div className="text-lg font-medium text-zinc-100">Optimal Velocity</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const audiences = [
-  { t: "Startups", d: "Move quickly without complicated systems slowing you down." },
-  { t: "Agencies", d: "Manage clients, projects, and internal execution in one place." },
-  { t: "Developers", d: "Keep technical discussions and tasks tightly connected." },
-  { t: "Freelancers", d: "Organize work without stitching together multiple platforms." },
-];
-
-function Audiences() {
-  return (
-    <section id="audience" className="py-32 px-6 border-t border-zinc-900">
-      <div className="max-w-7xl mx-auto">
-        <div className="max-w-2xl mb-16">
-          <div className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-4">
-            Built for
-          </div>
-          <h2 className="text-4xl md:text-5xl font-semibold text-zinc-100 tracking-tight text-balance">
-            Teams that ship together.
+          <h2
+            className="text-4xl md:text-5xl font-semibold tracking-tight"
+            style={{ color: "oklch(0.96 0 0)" }}
+          >
+            One cinematic workspace.
           </h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {audiences.map((a) => (
+
+        {/* 3D-tilted mock UI */}
+        <div
+          ref={ref as React.RefObject<HTMLDivElement>}
+          className="relative max-w-5xl mx-auto"
+          style={{ perspective: "1400px" }}
+        >
+          {/* Glow halos behind the card */}
+          <div
+            className="absolute -top-20 left-1/4 size-96 rounded-full pointer-events-none"
+            style={{ background: "rgba(148,163,184,0.05)", filter: "blur(100px)" }}
+          />
+          <div
+            className="absolute -bottom-20 right-1/4 size-96 rounded-full pointer-events-none"
+            style={{ background: "rgba(148,163,184,0.04)", filter: "blur(100px)" }}
+          />
+
+          {/* Mock workspace */}
+          <div
+            className="rounded-2xl overflow-hidden shadow-[0_48px_120px_rgba(0,0,0,0.8)] transition-transform duration-700"
+            style={{
+              border: "1px solid rgba(255,255,255,0.08)",
+              transform: "rotateX(10deg) rotateY(-6deg) rotateZ(1deg)",
+            }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLDivElement).style.transform =
+                "rotateX(4deg) rotateY(-2deg) rotateZ(0deg)";
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLDivElement).style.transform =
+                "rotateX(10deg) rotateY(-6deg) rotateZ(1deg)";
+            }}
+          >
+            {/* Window chrome */}
             <div
-              key={a.t}
-              className="p-6 rounded-xl border border-zinc-800 bg-zinc-900/30 hover:bg-zinc-900/60 transition-colors"
+              className="flex items-center gap-2 px-5 py-3"
+              style={{
+                background: "oklch(0.10 0.005 265)",
+                borderBottom: "1px solid rgba(255,255,255,0.06)",
+              }}
             >
-              <div className="text-zinc-100 font-medium mb-2">{a.t}</div>
-              <div className="text-sm text-zinc-500 leading-relaxed">{a.d}</div>
+              <div className="size-3 rounded-full" style={{ background: "#ff5f57" }} />
+              <div className="size-3 rounded-full" style={{ background: "#febc2e" }} />
+              <div className="size-3 rounded-full" style={{ background: "#28c840" }} />
+              <div
+                className="ml-4 flex-1 h-5 rounded-md max-w-xs"
+                style={{ background: "rgba(255,255,255,0.04)" }}
+              />
             </div>
-          ))}
+
+            {/* App body */}
+            <div
+              className="grid min-h-[480px]"
+              style={{
+                background: "oklch(0.09 0.004 265)",
+                gridTemplateColumns: "220px 1fr 280px",
+              }}
+            >
+              {/* Sidebar */}
+              <div
+                className="flex flex-col p-4 gap-3"
+                style={{ borderRight: "1px solid rgba(255,255,255,0.05)" }}
+              >
+                <div className="mb-2">
+                  <Logo size="text-sm" />
+                </div>
+                <div
+                  className="text-[9px] font-mono uppercase tracking-widest px-2 mb-1"
+                  style={{ color: "oklch(0.35 0.005 265)" }}
+                >
+                  Workspace
+                </div>
+                {["core-engine", "design-system", "infra-2024", "marketing"].map((r, i) => (
+                  <div
+                    key={r}
+                    className="flex items-center gap-2 px-2 py-1.5 rounded-md text-xs"
+                    style={{
+                      background: i === 0 ? "rgba(255,255,255,0.07)" : "transparent",
+                      color: i === 0 ? "oklch(0.92 0 0)" : "oklch(0.45 0.005 265)",
+                    }}
+                  >
+                    <div
+                      className="size-1.5 rounded-full"
+                      style={{
+                        background:
+                          i === 0 ? "#34d399" : i === 2 ? "#fbbf24" : "rgba(255,255,255,0.2)",
+                      }}
+                    />
+                    #{r}
+                  </div>
+                ))}
+                <div
+                  className="mt-4 text-[9px] font-mono uppercase tracking-widest px-2 mb-1"
+                  style={{ color: "oklch(0.35 0.005 265)" }}
+                >
+                  Views
+                </div>
+                {["Board", "Timeline", "Decisions"].map((v) => (
+                  <div
+                    key={v}
+                    className="px-2 py-1.5 rounded-md text-xs"
+                    style={{ color: "oklch(0.45 0.005 265)" }}
+                  >
+                    {v}
+                  </div>
+                ))}
+              </div>
+
+              {/* Chat */}
+              <div
+                className="flex flex-col p-6 gap-5"
+                style={{ borderRight: "1px solid rgba(255,255,255,0.05)" }}
+              >
+                <div
+                  className="text-[10px] font-mono uppercase tracking-widest"
+                  style={{ color: "oklch(0.35 0.005 265)" }}
+                >
+                  #core-engine · 14 online
+                </div>
+
+                {[
+                  { user: "Sarah C.", msg: "API endpoints need a refactor before Q3 release.", time: "2m" },
+                  { user: "Marcus V.", msg: "Agreed. I'll create the task now. Everyone please note the scope.", time: "1m", highlight: true },
+                  { user: "Priya R.", msg: "On it — I'll also update the decision log once we confirm scope.", time: "just now" },
+                ].map((m) => (
+                  <div
+                    key={m.user}
+                    className="flex gap-3 relative"
+                  >
+                    {m.highlight && (
+                      <div
+                        className="absolute -inset-2 rounded-lg"
+                        style={{
+                          background: "rgba(255,255,255,0.03)",
+                          border: "1px solid rgba(255,255,255,0.06)",
+                        }}
+                      />
+                    )}
+                    <div
+                      className="size-7 shrink-0 rounded-full relative z-10"
+                      style={{
+                        background: "linear-gradient(135deg, oklch(0.25 0.005 265), oklch(0.14 0.005 265))",
+                        border: "1px solid rgba(255,255,255,0.08)",
+                      }}
+                    />
+                    <div className="relative z-10 min-w-0">
+                      <div className="flex items-baseline gap-2 mb-1">
+                        <span className="text-xs font-medium" style={{ color: "oklch(0.85 0 0)" }}>
+                          {m.user}
+                        </span>
+                        <span className="text-[10px]" style={{ color: "oklch(0.35 0.005 265)" }}>
+                          {m.time} ago
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed" style={{ color: "oklch(0.55 0.005 265)" }}>
+                        {m.msg}
+                      </p>
+                      {m.highlight && (
+                        <div
+                          className="mt-1.5 inline-flex items-center gap-1 text-[9px] font-mono uppercase tracking-widest"
+                          style={{ color: "oklch(0.4 0.005 265)" }}
+                        >
+                          ⌘T · Convert to task
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                <div
+                  className="mt-auto h-9 rounded-lg flex items-center px-3"
+                  style={{
+                    background: "rgba(255,255,255,0.03)",
+                    border: "1px solid rgba(255,255,255,0.06)",
+                  }}
+                >
+                  <span className="text-xs" style={{ color: "oklch(0.3 0.005 265)" }}>
+                    Message #core-engine…
+                  </span>
+                </div>
+              </div>
+
+              {/* Kanban column */}
+              <div className="p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <div
+                    className="text-[10px] font-mono uppercase tracking-widest"
+                    style={{ color: "oklch(0.35 0.005 265)" }}
+                  >
+                    In Progress
+                  </div>
+                  <div
+                    className="text-[10px] px-2 py-0.5 rounded-full"
+                    style={{
+                      background: "rgba(255,255,255,0.05)",
+                      color: "oklch(0.45 0.005 265)",
+                    }}
+                  >
+                    3
+                  </div>
+                </div>
+
+                {[
+                  { id: "042", tag: "Backend", title: "Refactor API endpoints", dot: "#34d399", due: "2d" },
+                  { id: "043", tag: "Design", title: "Motion pass on room switcher", dot: "#fbbf24", due: "4d" },
+                  { id: "044", tag: "Infra", title: "Migrate to edge runtime", dot: "#94a3b8", due: "7d" },
+                ].map((card) => (
+                  <div
+                    key={card.id}
+                    className="p-4 rounded-xl flex flex-col gap-3"
+                    style={{
+                      background: "oklch(0.11 0.005 265)",
+                      border: "1px solid rgba(255,255,255,0.07)",
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="text-[9px] font-mono px-2 py-0.5 rounded"
+                        style={{
+                          background: "rgba(255,255,255,0.05)",
+                          color: "oklch(0.48 0.005 265)",
+                        }}
+                      >
+                        {card.tag}
+                      </span>
+                      <div
+                        className="size-2 rounded-full"
+                        style={{ background: card.dot, boxShadow: `0 0 6px ${card.dot}88` }}
+                      />
+                    </div>
+                    <p className="text-xs font-medium" style={{ color: "oklch(0.88 0 0)" }}>
+                      {card.title}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <div className="flex -space-x-1.5">
+                        {[0, 1].map((a) => (
+                          <div
+                            key={a}
+                            className="size-5 rounded-full"
+                            style={{
+                              background: `linear-gradient(135deg, oklch(${0.3 + a * 0.1} 0.005 265), oklch(${0.18 + a * 0.06} 0.005 265))`,
+                              border: "1.5px solid oklch(0.09 0.004 265)",
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[9px]" style={{ color: "oklch(0.38 0.005 265)" }}>
+                        {card.due}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-const testimonials = [
+// ─── Testimonials ─────────────────────────────────────────────────────────────
+const TESTIMONIALS = [
   {
-    q: "JiTe² collapsed our stack from four tools to one. The chat-to-task flow alone saves us hours a week.",
-    n: "Lena Park",
-    r: "Head of Engineering · Fjord Labs",
+    quote:
+      "JiTe² collapsed our stack from four tools to one. The chat-to-task flow alone saves us hours every single week.",
+    name: "Lena Park",
+    role: "Head of Engineering · Fjord Labs",
   },
   {
-    q: "It finally feels like our conversations lead somewhere. Decisions don't disappear anymore.",
-    n: "Diego Alarcón",
-    r: "Founder · Northwake Studio",
+    quote:
+      "It finally feels like our conversations actually lead somewhere. Decisions stop disappearing into the thread.",
+    name: "Diego Alarcón",
+    role: "Founder · Northwake Studio",
   },
   {
-    q: "The clearest workspace I've used in years. Fast, calm, and unmistakably premium.",
-    n: "Priya Ramanathan",
-    r: "Staff Engineer · Meridian",
+    quote:
+      "The clearest workspace I've used in years. Fast, calm, and unmistakably premium. The team adopted it overnight.",
+    name: "Priya Ramanathan",
+    role: "Staff Engineer · Meridian",
   },
 ];
 
 function Testimonials() {
+  const ref = useReveal();
   return (
-    <section className="py-32 px-6 bg-zinc-950/60 border-t border-zinc-900">
+    <section
+      className="py-32 px-6"
+      style={{
+        borderTop: "1px solid rgba(255,255,255,0.05)",
+        background: "oklch(0.085 0.004 265)",
+      }}
+    >
       <div className="max-w-7xl mx-auto">
-        <div className="max-w-2xl mb-16">
-          <div className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-4">
+        <div className="mb-16">
+          <div
+            className="text-[10px] font-mono uppercase tracking-widest mb-3"
+            style={{ color: "oklch(0.42 0.005 265)" }}
+          >
             Signal
           </div>
-          <h2 className="text-4xl md:text-5xl font-semibold text-zinc-100 tracking-tight text-balance">
+          <h2
+            className="text-4xl md:text-5xl font-semibold tracking-tight"
+            style={{ color: "oklch(0.96 0 0)" }}
+          >
             Trusted by teams who move fast.
           </h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {testimonials.map((t) => (
+
+        <div
+          ref={ref as React.RefObject<HTMLDivElement>}
+          className="grid grid-cols-1 md:grid-cols-3 gap-5"
+        >
+          {TESTIMONIALS.map((t) => (
             <blockquote
-              key={t.n}
-              className="p-8 rounded-2xl bg-zinc-900/40 border border-zinc-800 flex flex-col gap-8"
+              key={t.name}
+              className="flex flex-col justify-between p-8 rounded-2xl"
+              style={{
+                background: "linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%)",
+                border: "1px solid rgba(255,255,255,0.07)",
+                backdropFilter: "blur(12px)",
+                WebkitBackdropFilter: "blur(12px)",
+              }}
             >
-              <p className="text-zinc-200 leading-relaxed text-base">"{t.q}"</p>
+              <div className="flex gap-0.5 mb-5">
+                {[...Array(5)].map((_, i) => (
+                  <Star key={i} className="size-3.5 fill-zinc-500 text-zinc-500" />
+                ))}
+              </div>
+              <p
+                className="text-sm leading-relaxed flex-1 mb-8"
+                style={{ color: "oklch(0.72 0 0)" }}
+              >
+                "{t.quote}"
+              </p>
               <footer className="flex items-center gap-3">
-                <div className="size-8 rounded-full bg-gradient-to-br from-zinc-700 to-zinc-900 ring-1 ring-white/10" />
-                <div className="text-xs">
-                  <div className="text-zinc-200 font-medium">{t.n}</div>
-                  <div className="text-zinc-500">{t.r}</div>
+                <div
+                  className="size-9 rounded-full shrink-0"
+                  style={{
+                    background:
+                      "linear-gradient(135deg, oklch(0.25 0.005 265), oklch(0.14 0.005 265))",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                  }}
+                />
+                <div>
+                  <div className="text-sm font-medium" style={{ color: "oklch(0.88 0 0)" }}>
+                    {t.name}
+                  </div>
+                  <div className="text-xs" style={{ color: "oklch(0.42 0.005 265)" }}>
+                    {t.role}
+                  </div>
                 </div>
               </footer>
             </blockquote>
@@ -467,11 +1114,12 @@ function Testimonials() {
   );
 }
 
-const plans = [
+// ─── Pricing ─────────────────────────────────────────────────────────────────
+const PLANS = [
   {
     name: "Free",
     price: "$0",
-    tag: "For solo builders",
+    sub: "For solo builders",
     features: ["1 workspace", "Up to 3 rooms", "Basic chat & tasks", "Community support"],
     cta: "Start free",
     highlight: false,
@@ -479,7 +1127,7 @@ const plans = [
   {
     name: "Pro",
     price: "$12",
-    tag: "Per user / month",
+    sub: "per user / month",
     features: [
       "Unlimited rooms",
       "Full task boards & timelines",
@@ -492,7 +1140,7 @@ const plans = [
   {
     name: "Team",
     price: "$24",
-    tag: "Per user / month",
+    sub: "per user / month",
     features: ["Everything in Pro", "Advanced permissions", "SSO & audit logs", "Priority support"],
     cta: "Contact sales",
     highlight: false,
@@ -500,70 +1148,119 @@ const plans = [
 ];
 
 function Pricing() {
+  const ref = useReveal();
   return (
-    <section id="pricing" className="py-32 px-6 border-t border-zinc-900">
+    <section
+      id="pricing"
+      className="py-32 px-6"
+      style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}
+    >
       <div className="max-w-7xl mx-auto">
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <div className="text-xs font-mono uppercase tracking-widest text-zinc-500 mb-4">
+        <div className="text-center mb-16">
+          <div
+            className="text-[10px] font-mono uppercase tracking-widest mb-3"
+            style={{ color: "oklch(0.42 0.005 265)" }}
+          >
             Pricing
           </div>
-          <h2 className="text-4xl md:text-5xl font-semibold text-zinc-100 tracking-tight text-balance">
+          <h2
+            className="text-4xl md:text-5xl font-semibold tracking-tight mb-4"
+            style={{ color: "oklch(0.96 0 0)" }}
+          >
             Simple, honest pricing.
           </h2>
-          <p className="text-zinc-400 mt-4 leading-relaxed">
+          <p className="text-sm leading-relaxed" style={{ color: "oklch(0.48 0.005 265)" }}>
             Start free. Upgrade when your team grows. Cancel any time.
           </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {plans.map((p) => (
+
+        <div
+          ref={ref as React.RefObject<HTMLDivElement>}
+          className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-4xl mx-auto"
+        >
+          {PLANS.map((p) => (
             <div
               key={p.name}
-              className={`p-8 rounded-2xl border flex flex-col ${
+              className="flex flex-col p-8 rounded-2xl"
+              style={
                 p.highlight
-                  ? "bg-zinc-100 text-black border-zinc-100 shadow-[0_0_40px_rgba(255,255,255,0.08)]"
-                  : "bg-zinc-900/40 border-zinc-800 text-zinc-300"
-              }`}
+                  ? {
+                      background: "oklch(0.96 0 0)",
+                      border: "1px solid oklch(0.96 0 0)",
+                      boxShadow: "0 0 60px rgba(255,255,255,0.08)",
+                      color: "oklch(0.12 0 0)",
+                    }
+                  : {
+                      background: "oklch(0.11 0.005 265)",
+                      border: "1px solid rgba(255,255,255,0.07)",
+                      color: "oklch(0.72 0 0)",
+                    }
+              }
             >
               <div
-                className={`text-xs font-mono uppercase tracking-widest mb-2 ${
-                  p.highlight ? "text-black/60" : "text-zinc-500"
-                }`}
+                className="text-[10px] font-mono uppercase tracking-widest mb-3"
+                style={{ color: p.highlight ? "rgba(0,0,0,0.45)" : "oklch(0.42 0.005 265)" }}
               >
                 {p.name}
               </div>
               <div className="flex items-baseline gap-1 mb-1">
                 <span
-                  className={`text-4xl font-semibold tracking-tight ${
-                    p.highlight ? "text-black" : "text-zinc-100"
-                  }`}
+                  className="text-4xl font-semibold tracking-tight"
+                  style={{ color: p.highlight ? "oklch(0.1 0 0)" : "oklch(0.96 0 0)" }}
                 >
                   {p.price}
                 </span>
-                <span className={`text-sm ${p.highlight ? "text-black/60" : "text-zinc-500"}`}>
-                  {p.name === "Free" ? "" : "/ mo"}
-                </span>
+                {p.name !== "Free" && (
+                  <span
+                    className="text-xs"
+                    style={{ color: p.highlight ? "rgba(0,0,0,0.4)" : "oklch(0.42 0.005 265)" }}
+                  >
+                    / mo
+                  </span>
+                )}
               </div>
-              <div className={`text-xs mb-8 ${p.highlight ? "text-black/60" : "text-zinc-500"}`}>
-                {p.tag}
+              <div
+                className="text-xs mb-8"
+                style={{ color: p.highlight ? "rgba(0,0,0,0.45)" : "oklch(0.4 0.005 265)" }}
+              >
+                {p.sub}
               </div>
-              <ul className="space-y-3 mb-8 flex-1">
+
+              <ul className="flex-1 space-y-3 mb-8">
                 {p.features.map((f) => (
-                  <li key={f} className="flex gap-2 items-start text-sm">
+                  <li key={f} className="flex items-start gap-2.5 text-sm">
                     <span
-                      className={`mt-1 size-1.5 rounded-full shrink-0 ${
-                        p.highlight ? "bg-black" : "bg-zinc-500"
-                      }`}
+                      className="mt-1.5 size-1.5 rounded-full shrink-0"
+                      style={{ background: p.highlight ? "rgba(0,0,0,0.5)" : "oklch(0.42 0.005 265)" }}
                     />
-                    <span className={p.highlight ? "text-black/80" : "text-zinc-400"}>{f}</span>
+                    <span style={{ color: p.highlight ? "rgba(0,0,0,0.75)" : "oklch(0.55 0.005 265)" }}>
+                      {f}
+                    </span>
                   </li>
                 ))}
               </ul>
+
               <button
-                className={`w-full py-3 rounded-md text-sm font-medium transition-colors ${
+                className="w-full py-3 rounded-md text-sm font-medium transition-all duration-200"
+                style={
                   p.highlight
-                    ? "bg-black text-zinc-100 hover:bg-zinc-900"
-                    : "bg-zinc-900 text-zinc-200 ring-1 ring-zinc-800 hover:bg-zinc-800"
-                }`}
+                    ? { background: "oklch(0.1 0 0)", color: "oklch(0.92 0 0)" }
+                    : {
+                        background: "rgba(255,255,255,0.06)",
+                        color: "oklch(0.75 0 0)",
+                        border: "1px solid rgba(255,255,255,0.08)",
+                      }
+                }
+                onMouseEnter={(e) => {
+                  const el = e.currentTarget as HTMLButtonElement;
+                  if (p.highlight) el.style.background = "oklch(0.18 0 0)";
+                  else el.style.background = "rgba(255,255,255,0.1)";
+                }}
+                onMouseLeave={(e) => {
+                  const el = e.currentTarget as HTMLButtonElement;
+                  if (p.highlight) el.style.background = "oklch(0.1 0 0)";
+                  else el.style.background = "rgba(255,255,255,0.06)";
+                }}
               >
                 {p.cta}
               </button>
@@ -575,22 +1272,76 @@ function Pricing() {
   );
 }
 
-function CTA() {
+// ─── CTA ─────────────────────────────────────────────────────────────────────
+function CtaSection() {
+  const ref = useReveal();
   return (
-    <section className="py-32 px-6 border-t border-zinc-900">
-      <div className="max-w-4xl mx-auto text-center relative">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.05),transparent_70%)]" />
-        <h2 className="text-4xl md:text-6xl font-semibold text-zinc-100 tracking-tight text-balance mb-6">
-          Build your team's operating system.
+    <section
+      className="py-36 px-6"
+      style={{
+        borderTop: "1px solid rgba(255,255,255,0.05)",
+        background: "oklch(0.085 0.004 265)",
+      }}
+    >
+      <div
+        ref={ref as React.RefObject<HTMLDivElement>}
+        className="max-w-3xl mx-auto text-center relative"
+      >
+        {/* Radial glow */}
+        <div
+          className="absolute inset-0 -z-10 pointer-events-none"
+          style={{
+            background: "radial-gradient(ellipse 80% 60% at 50% 50%, rgba(148,163,184,0.07) 0%, transparent 70%)",
+          }}
+        />
+
+        <div
+          className="text-[10px] font-mono uppercase tracking-widest mb-5"
+          style={{ color: "oklch(0.42 0.005 265)" }}
+        >
+          Get started
+        </div>
+        <h2
+          className="text-4xl md:text-6xl font-semibold tracking-tight leading-[1.04] mb-6"
+          style={{ color: "oklch(0.96 0 0)" }}
+        >
+          Build your team's OS.
         </h2>
-        <p className="text-zinc-400 max-w-xl mx-auto mb-10 leading-relaxed">
+        <p
+          className="text-base leading-relaxed max-w-md mx-auto mb-12"
+          style={{ color: "oklch(0.48 0.005 265)" }}
+        >
           Start with a single room. Grow into a workspace your team actually wants to live in.
         </p>
         <div className="flex flex-wrap justify-center gap-4">
-          <button className="px-6 py-3 bg-zinc-100 text-black font-medium rounded-md text-sm hover:bg-white transition-colors">
-            Start Building
-          </button>
-          <button className="px-6 py-3 bg-zinc-900 text-zinc-300 font-medium rounded-md text-sm ring-1 ring-zinc-800 hover:bg-zinc-800 transition-colors">
+          <Link
+            to="/auth"
+            search={{ mode: "signup" } as never}
+            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-md text-sm font-medium transition-all duration-200 active:scale-[0.97]"
+            style={{ background: "oklch(0.96 0 0)", color: "oklch(0.08 0.004 265)" }}
+            onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = "#ffffff")}
+            onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.background = "oklch(0.96 0 0)")}
+          >
+            Start Building <ArrowRight className="size-4" />
+          </Link>
+          <button
+            className="px-7 py-3.5 rounded-md text-sm font-medium transition-colors duration-200"
+            style={{
+              background: "oklch(0.11 0.005 265)",
+              color: "oklch(0.65 0 0)",
+              border: "1px solid rgba(255,255,255,0.08)",
+            }}
+            onMouseEnter={(e) => {
+              const el = e.currentTarget as HTMLButtonElement;
+              el.style.background = "oklch(0.145 0.005 265)";
+              el.style.color = "oklch(0.88 0 0)";
+            }}
+            onMouseLeave={(e) => {
+              const el = e.currentTarget as HTMLButtonElement;
+              el.style.background = "oklch(0.11 0.005 265)";
+              el.style.color = "oklch(0.65 0 0)";
+            }}
+          >
             Book a demo
           </button>
         </div>
@@ -599,68 +1350,81 @@ function CTA() {
   );
 }
 
+// ─── Footer ───────────────────────────────────────────────────────────────────
 function Footer() {
   return (
-    <footer className="py-16 px-6 border-t border-zinc-900 bg-background">
+    <footer
+      className="py-16 px-6"
+      style={{
+        borderTop: "1px solid rgba(255,255,255,0.05)",
+        background: "oklch(0.08 0.004 265)",
+      }}
+    >
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row justify-between items-start gap-12 mb-16">
-          <div className="max-w-[35ch]">
-            <div className="mb-6">
+        <div className="flex flex-col md:flex-row justify-between items-start gap-12 mb-14">
+          {/* Brand */}
+          <div className="max-w-[28ch]">
+            <div className="mb-5">
               <Logo />
             </div>
-            <p className="text-sm text-zinc-500 leading-relaxed">
+            <p className="text-sm leading-relaxed" style={{ color: "oklch(0.4 0.005 265)" }}>
               Redefining technical collaboration for modern engineering teams, agencies, and
               independent builders.
             </p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-12">
-            <div className="flex flex-col gap-4">
-              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest">
-                Platform
-              </span>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                Changelog
-              </a>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                Integrations
-              </a>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                SDK
-              </a>
-            </div>
-            <div className="flex flex-col gap-4">
-              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest">
-                Company
-              </span>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                Vision
-              </a>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                Security
-              </a>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                Privacy
-              </a>
-            </div>
-            <div className="flex flex-col gap-4">
-              <span className="text-xs font-bold text-zinc-200 uppercase tracking-widest">
-                Contact
-              </span>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                Twitter
-              </a>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                GitHub
-              </a>
-              <a href="#" className="text-sm text-zinc-500 hover:text-zinc-100">
-                Email
-              </a>
-            </div>
+
+          {/* Links */}
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-10">
+            {[
+              {
+                heading: "Platform",
+                links: ["Changelog", "Integrations", "SDK"],
+              },
+              {
+                heading: "Company",
+                links: ["Vision", "Security", "Privacy"],
+              },
+              {
+                heading: "Contact",
+                links: ["Twitter", "GitHub", "Email"],
+              },
+            ].map((col) => (
+              <div key={col.heading} className="flex flex-col gap-4">
+                <span
+                  className="text-[10px] font-bold uppercase tracking-widest"
+                  style={{ color: "oklch(0.65 0 0)" }}
+                >
+                  {col.heading}
+                </span>
+                {col.links.map((l) => (
+                  <a
+                    key={l}
+                    href="#"
+                    className="text-sm transition-colors duration-200"
+                    style={{ color: "oklch(0.4 0.005 265)" }}
+                    onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = "oklch(0.85 0 0)")}
+                    onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.color = "oklch(0.4 0.005 265)")}
+                  >
+                    {l}
+                  </a>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
-        <div className="pt-8 border-t border-zinc-900 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-[11px] text-zinc-600 font-mono">
-          <span>© 2026 JiTe² Work OS · All rights reserved</span>
-          <div className="flex gap-6">
+
+        {/* Bottom bar */}
+        <div
+          className="pt-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+          style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}
+        >
+          <span
+            className="text-[11px] font-mono"
+            style={{ color: "oklch(0.32 0.005 265)" }}
+          >
+            © 2026 JiTe² Work OS · All rights reserved
+          </span>
+          <div className="flex gap-6 text-[11px] font-mono" style={{ color: "oklch(0.32 0.005 265)" }}>
             <span>Status: Operational</span>
             <span>v0.1.0-preview</span>
           </div>

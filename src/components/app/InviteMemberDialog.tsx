@@ -49,14 +49,14 @@ export function InviteMemberDialog({
     if (!parsed.success) return toast.error("Enter a valid email");
     setLoading(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: sessionData } = await supabase.auth.getSession();
       const { data, error } = await supabase
         .from("invitations")
         .insert({
           workspace_id: workspaceId,
           email: parsed.data.toLowerCase(),
           role,
-          invited_by: userData.user!.id,
+          invited_by: sessionData.session?.user.id ?? "",
         })
         .select("token")
         .single();

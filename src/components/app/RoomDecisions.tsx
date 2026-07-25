@@ -65,14 +65,16 @@ export function RoomDecisions({ workspaceId, roomId }: { workspaceId: string; ro
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
-    const { data: userData } = await supabase.auth.getUser();
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user.id;
+    if (!userId) return toast.error("Not signed in");
     const { error } = await supabase.from("decisions").insert({
       workspace_id: workspaceId,
       room_id: roomId ?? null,
       title: title.trim(),
       content: summary.trim() || null,
       link_url: url.trim() || null,
-      created_by: userData.user!.id,
+      created_by: userId,
     });
     if (error) return toast.error(error.message);
     qc.invalidateQueries({ queryKey: ["decisions", workspaceId, roomId] });

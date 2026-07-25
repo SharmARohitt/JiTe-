@@ -68,11 +68,13 @@ export function RoomChat({
     if (!content.trim()) return;
     setSending(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user.id;
+      if (!userId) throw new Error("Not signed in");
       const { error } = await supabase.from("messages").insert({
         room_id: roomId,
         workspace_id: workspaceId,
-        user_id: userData.user!.id,
+        user_id: userId,
         content: content.trim(),
       });
       if (error) throw error;

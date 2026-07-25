@@ -38,15 +38,16 @@ export function CreateRoomDialog({
     if (!name.trim()) return;
     setLoading(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const user = userData.user!;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user.id;
+      if (!userId) throw new Error("Not signed in");
       const { data, error } = await supabase
         .from("rooms")
         .insert({
           workspace_id: workspaceId,
           name: name.trim(),
           description: description.trim() || null,
-          created_by: user.id,
+          created_by: userId,
         })
         .select("id")
         .single();

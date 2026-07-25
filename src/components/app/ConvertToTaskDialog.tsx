@@ -65,8 +65,9 @@ export function ConvertToTaskDialog({
     if (!title.trim()) return;
     setLoading(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const user = userData.user!;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const userId = sessionData.session?.user.id;
+      if (!userId) throw new Error("Not signed in");
       const { error } = await supabase.from("tasks").insert({
         workspace_id: workspaceId,
         room_id: roomId ?? null,
@@ -76,7 +77,7 @@ export function ConvertToTaskDialog({
         status,
         priority,
         assignee_id: assignee === "unassigned" ? null : assignee,
-        created_by: user.id,
+        created_by: userId,
         due_date: dueDate ? new Date(dueDate).toISOString() : null,
       });
       if (error) throw error;
